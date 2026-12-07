@@ -1,0 +1,281 @@
+{
+  "entities": {
+    "PortalSettings": {
+      "title": "PortalSettings",
+      "description": "Konfigurasi utama portal KKG PAI Kota Batu termasuk header, logo, banner GIF, slide hero, CTA, kontak organisasi, dan statistik.",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 300 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "gifHeaderUrl": { "type": "string", "maxLength": 1000 },
+        "useGifBanner": { "type": "boolean" },
+        "headerBadgeText": { "type": "string", "maxLength": 120 },
+        "heroSlides": { "type": "array" },
+        "ctaText": { "type": "string", "maxLength": 300 },
+        "ctaButtonLabel": { "type": "string", "maxLength": 80 },
+        "ctaButtonTarget": {
+          "type": "string",
+          "enum": ["beranda", "game", "media", "rpp", "arsip", "agenda", "admin"]
+        },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 300 },
+        "stats": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 80 }
+      },
+      "required": [
+        "siteName",
+        "subtitle",
+        "logoUrl",
+        "gifHeaderUrl",
+        "useGifBanner",
+        "headerBadgeText",
+        "heroSlides",
+        "ctaText",
+        "ctaButtonLabel",
+        "ctaButtonTarget",
+        "email",
+        "phone",
+        "address",
+        "stats"
+      ]
+    },
+    "YouTubeVideo": {
+      "title": "YouTubeVideo",
+      "description": "Tautan video YouTube KKG PAI Kota Batu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "publishedAt": { "type": "string", "maxLength": 60 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "title", "youtubeUrl", "category", "description", "publishedAt"]
+    },
+    "NewsItem": {
+      "title": "NewsItem",
+      "description": "Berita terkini kegiatan guru dan siswa PAI Kota Batu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 240 },
+        "date": { "type": "string", "maxLength": 60 },
+        "author": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "content": { "type": "string", "maxLength": 10000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "title", "date", "author", "category", "excerpt", "content", "imageUrl"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Dokumentasi foto kegiatan KKG PAI Kota Batu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "title", "date", "location", "description", "imageUrl"]
+    },
+    "GameItem": {
+      "title": "GameItem",
+      "description": "Kumpulan tautan game interaktif PAI beserta gambar cover.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "gradeLevel": { "type": "string", "maxLength": 100 },
+        "coverUrl": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "enum": ["internal", "external"] },
+        "externalUrl": { "type": "string", "maxLength": 1000 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "title", "category", "gradeLevel", "coverUrl", "type", "externalUrl", "description"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "Katalog media pembelajaran digital PAI beserta cover dan tautan luar.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "format": {
+          "type": "string",
+          "enum": ["Video", "Slide Interaktif", "Poster Infografis", "Audio Murottal"]
+        },
+        "gradeLevel": { "type": "string", "maxLength": 100 },
+        "elementPai": { "type": "string", "maxLength": 100 },
+        "coverUrl": { "type": "string", "maxLength": 1000 },
+        "url": { "type": "string", "maxLength": 1000 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "title", "format", "gradeLevel", "elementPai", "coverUrl", "url", "description"]
+    },
+    "RppItem": {
+      "title": "RppItem",
+      "description": "Katalog RPP dan Modul Ajar Kurikulum Merdeka PAI SD dengan cover dan tautan luar.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 240 },
+        "fase": {
+          "type": "string",
+          "enum": ["Fase A (Kelas 1-2)", "Fase B (Kelas 3-4)", "Fase C (Kelas 5-6)"]
+        },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "elementPai": { "type": "string", "maxLength": 100 },
+        "author": { "type": "string", "maxLength": 140 },
+        "coverUrl": { "type": "string", "maxLength": 1000 },
+        "fileUrl": { "type": "string", "maxLength": 1000 },
+        "fileFormat": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": [
+        "id",
+        "title",
+        "fase",
+        "semester",
+        "elementPai",
+        "author",
+        "coverUrl",
+        "fileUrl",
+        "fileFormat",
+        "updatedAt"
+      ]
+    },
+    "DocumentItem": {
+      "title": "DocumentItem",
+      "description": "Arsip dokumen penting KKG PAI Kota Batu berbasis tautan luar.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 240 },
+        "category": {
+          "type": "string",
+          "enum": ["SK & Legalitas", "Pedoman Lomba", "Administrasi Guru", "Surat Edaran"]
+        },
+        "docNumber": { "type": "string", "maxLength": 120 },
+        "fileFormat": { "type": "string", "maxLength": 80 },
+        "fileSize": { "type": "string", "maxLength": 60 },
+        "fileUrl": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "downloads": { "type": "number" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "docNumber",
+        "fileFormat",
+        "fileSize",
+        "fileUrl",
+        "updatedAt",
+        "downloads"
+      ]
+    },
+    "AgendaItem": {
+      "title": "AgendaItem",
+      "description": "Agenda kegiatan tahunan KKG PAI Kota Batu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 240 },
+        "date": { "type": "string", "maxLength": 80 },
+        "month": { "type": "string", "maxLength": 40 },
+        "time": { "type": "string", "maxLength": 80 },
+        "location": { "type": "string", "maxLength": 200 },
+        "pic": { "type": "string", "maxLength": 140 },
+        "status": { "type": "string", "enum": ["Terjadwal", "Berlangsung", "Selesai"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "title", "date", "month", "time", "location", "pic", "status", "description"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Daftar pengurus terverifikasi yang berwenang mengelola konten portal.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "addedAt": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["uid", "email", "role", "addedAt"]
+    },
+    "PortalAsset": {
+      "title": "PortalAsset",
+      "description": "Aset gambar/GIF terkompresi yang diunggah oleh admin saat portal dihosting secara statis di Vercel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "maxLength": 140 },
+        "dataUrl": { "type": "string", "maxLength": 750000 },
+        "createdAt": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["id", "fileName", "dataUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/portalSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PortalSettings" },
+      "description": "Dokumen konfigurasi utama portal (settingId = 'main'). Dapat dibaca publik, hanya ditulis admin."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/YouTubeVideo" },
+      "description": "Daftar video YouTube pilihan di Beranda."
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsItem" },
+      "description": "Daftar berita kegiatan KKG PAI Kota Batu."
+    },
+    "/gallery/{galleryId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Daftar galeri foto kegiatan."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameItem" },
+      "description": "Daftar game interaktif dengan cover dan tautan luar."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaItem" },
+      "description": "Daftar media pembelajaran digital dengan cover dan tautan luar."
+    },
+    "/rpp/{rppId}": {
+      "schema": { "$ref": "#/entities/RppItem" },
+      "description": "Bank RPP dan Modul Ajar dengan cover dan tautan luar."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/DocumentItem" },
+      "description": "Arsip dokumen penting guru dengan tautan luar dan penghitung akses."
+    },
+    "/agenda/{agendaId}": {
+      "schema": { "$ref": "#/entities/AgendaItem" },
+      "description": "Agenda kegiatan tahunan KKG PAI Kota Batu."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Daftar UID pengurus yang diberi hak akses admin."
+    },
+    "/portalAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/PortalAsset" },
+      "description": "Penyimpanan aset gambar/cover/GIF terkompresi untuk deployment statis seperti Vercel."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "KKG PAI Kota Batu",
+  "description": "Portal Resmi Kelompok Kerja Guru Pendidikan Agama Islam SD Kota Batu — Berita, Galeri, Game Interaktif, Media Pembelajaran, RPP, Arsip Dokumen & Agenda Tahunan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

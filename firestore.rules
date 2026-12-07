@@ -1,0 +1,294 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sdn.songgokerto02@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sdn.songgokerto02@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptSortOrder(data) {
+      return !('sortOrder' in data) || (data.sortOrder is int || data.sortOrder is float);
+    }
+
+    // Entity Validators (strict hasAll + hasOnly + types + sizes)
+    function isValidPortalSettings(data) {
+      return data.keys().hasAll([
+          'siteName', 'subtitle', 'logoUrl', 'gifHeaderUrl', 'useGifBanner',
+          'headerBadgeText', 'heroSlides', 'ctaText', 'ctaButtonLabel',
+          'ctaButtonTarget', 'email', 'phone', 'address', 'stats'
+        ])
+        && data.keys().hasOnly([
+          'siteName', 'subtitle', 'logoUrl', 'gifHeaderUrl', 'useGifBanner',
+          'headerBadgeText', 'heroSlides', 'ctaText', 'ctaButtonLabel',
+          'ctaButtonTarget', 'email', 'phone', 'address', 'stats', 'updatedAt'
+        ])
+        && data.siteName is string && data.siteName.size() <= 120
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && data.logoUrl is string && data.logoUrl.size() <= 1000
+        && data.gifHeaderUrl is string && data.gifHeaderUrl.size() <= 1000
+        && data.useGifBanner is bool
+        && data.headerBadgeText is string && data.headerBadgeText.size() <= 120
+        && data.heroSlides is list && data.heroSlides.size() <= 10
+        && (data.heroSlides.size() == 0 || data.heroSlides[0] is map)
+        && data.ctaText is string && data.ctaText.size() <= 300
+        && data.ctaButtonLabel is string && data.ctaButtonLabel.size() <= 80
+        && data.ctaButtonTarget in ['beranda', 'game', 'media', 'rpp', 'arsip', 'agenda', 'admin']
+        && data.email is string && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 60
+        && data.address is string && data.address.size() <= 300
+        && data.stats is map
+        && data.stats.keys().hasAll(['teachers', 'schools', 'resources', 'agendas'])
+        && data.stats.keys().hasOnly(['teachers', 'schools', 'resources', 'agendas'])
+        && data.stats.teachers is int
+        && data.stats.schools is int
+        && data.stats.resources is int
+        && data.stats.agendas is int
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 80));
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll(['id', 'title', 'youtubeUrl', 'category', 'description', 'publishedAt'])
+        && data.keys().hasOnly(['id', 'title', 'youtubeUrl', 'category', 'description', 'publishedAt', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 200
+        && data.youtubeUrl is string && data.youtubeUrl.size() <= 500
+        && data.category is string && data.category.size() <= 80
+        && data.description is string && data.description.size() <= 1000
+        && data.publishedAt is string && data.publishedAt.size() <= 60
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidNews(data) {
+      return data.keys().hasAll(['id', 'title', 'date', 'author', 'category', 'excerpt', 'content', 'imageUrl'])
+        && data.keys().hasOnly(['id', 'title', 'date', 'author', 'category', 'excerpt', 'content', 'imageUrl', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 240
+        && data.date is string && data.date.size() <= 60
+        && data.author is string && data.author.size() <= 120
+        && data.category is string && data.category.size() <= 80
+        && data.excerpt is string && data.excerpt.size() <= 600
+        && data.content is string && data.content.size() <= 10000
+        && data.imageUrl is string && data.imageUrl.size() <= 1000
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidGallery(data) {
+      return data.keys().hasAll(['id', 'title', 'date', 'location', 'description', 'imageUrl'])
+        && data.keys().hasOnly(['id', 'title', 'date', 'location', 'description', 'imageUrl', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 200
+        && data.date is string && data.date.size() <= 60
+        && data.location is string && data.location.size() <= 160
+        && data.description is string && data.description.size() <= 600
+        && data.imageUrl is string && data.imageUrl.size() <= 1000
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidGame(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'gradeLevel', 'coverUrl', 'type', 'externalUrl', 'description'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'gradeLevel', 'coverUrl', 'type', 'externalUrl', 'description', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 200
+        && data.category is string && data.category.size() <= 80
+        && data.gradeLevel is string && data.gradeLevel.size() <= 100
+        && data.coverUrl is string && data.coverUrl.size() <= 1000
+        && data.type in ['internal', 'external']
+        && data.externalUrl is string && data.externalUrl.size() <= 1000
+        && data.description is string && data.description.size() <= 1000
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll(['id', 'title', 'format', 'gradeLevel', 'elementPai', 'coverUrl', 'url', 'description'])
+        && data.keys().hasOnly(['id', 'title', 'format', 'gradeLevel', 'elementPai', 'coverUrl', 'url', 'description', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 200
+        && data.format in ['Video', 'Slide Interaktif', 'Poster Infografis', 'Audio Murottal']
+        && data.gradeLevel is string && data.gradeLevel.size() <= 100
+        && data.elementPai is string && data.elementPai.size() <= 100
+        && data.coverUrl is string && data.coverUrl.size() <= 1000
+        && data.url is string && data.url.size() <= 1000
+        && data.description is string && data.description.size() <= 1000
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidRpp(data) {
+      return data.keys().hasAll(['id', 'title', 'fase', 'semester', 'elementPai', 'author', 'coverUrl', 'fileUrl', 'fileFormat', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'title', 'fase', 'semester', 'elementPai', 'author', 'coverUrl', 'fileUrl', 'fileFormat', 'updatedAt', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 240
+        && data.fase in ['Fase A (Kelas 1-2)', 'Fase B (Kelas 3-4)', 'Fase C (Kelas 5-6)']
+        && data.semester in ['Ganjil', 'Genap']
+        && data.elementPai is string && data.elementPai.size() <= 100
+        && data.author is string && data.author.size() <= 140
+        && data.coverUrl is string && data.coverUrl.size() <= 1000
+        && data.fileUrl is string && data.fileUrl.size() <= 1000
+        && data.fileFormat is string && data.fileFormat.size() <= 80
+        && data.updatedAt is string && data.updatedAt.size() <= 60
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'docNumber', 'fileFormat', 'fileSize', 'fileUrl', 'updatedAt', 'downloads'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'docNumber', 'fileFormat', 'fileSize', 'fileUrl', 'updatedAt', 'downloads', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 240
+        && data.category in ['SK & Legalitas', 'Pedoman Lomba', 'Administrasi Guru', 'Surat Edaran']
+        && data.docNumber is string && data.docNumber.size() <= 120
+        && data.fileFormat is string && data.fileFormat.size() <= 80
+        && data.fileSize is string && data.fileSize.size() <= 60
+        && data.fileUrl is string && data.fileUrl.size() <= 1000
+        && data.updatedAt is string && data.updatedAt.size() <= 60
+        && data.downloads is int && data.downloads >= 0
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidAgenda(data) {
+      return data.keys().hasAll(['id', 'title', 'date', 'month', 'time', 'location', 'pic', 'status', 'description'])
+        && data.keys().hasOnly(['id', 'title', 'date', 'month', 'time', 'location', 'pic', 'status', 'description', 'sortOrder'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() <= 240
+        && data.date is string && data.date.size() <= 80
+        && data.month is string && data.month.size() <= 40
+        && data.time is string && data.time.size() <= 80
+        && data.location is string && data.location.size() <= 200
+        && data.pic is string && data.pic.size() <= 140
+        && data.status in ['Terjadwal', 'Berlangsung', 'Selesai']
+        && data.description is string && data.description.size() <= 1000
+        && isValidOptSortOrder(data);
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'addedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'addedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 160
+        && data.role == 'admin'
+        && data.addedAt is string && data.addedAt.size() <= 80;
+    }
+
+    function isValidPortalAsset(data) {
+      return data.keys().hasAll(['id', 'fileName', 'dataUrl', 'createdAt'])
+        && data.keys().hasOnly(['id', 'fileName', 'dataUrl', 'createdAt'])
+        && isValidId(data.id)
+        && data.fileName is string && data.fileName.size() <= 140
+        && data.dataUrl is string && data.dataUrl.size() <= 750000
+        && data.createdAt is string && data.createdAt.size() <= 80;
+    }
+
+    // Collection Rules
+    match /portalSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidPortalSettings(incoming());
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(videoId) && isValidVideo(incoming());
+      allow delete: if isAdmin() && isValidId(videoId);
+    }
+
+    match /news/{newsId} {
+      allow get: if isValidId(newsId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(newsId) && isValidNews(incoming());
+      allow delete: if isAdmin() && isValidId(newsId);
+    }
+
+    match /gallery/{galleryId} {
+      allow get: if isValidId(galleryId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(galleryId) && isValidGallery(incoming());
+      allow delete: if isAdmin() && isValidId(galleryId);
+    }
+
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(gameId) && isValidGame(incoming());
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(mediaId) && isValidMedia(incoming());
+      allow delete: if isAdmin() && isValidId(mediaId);
+    }
+
+    match /rpp/{rppId} {
+      allow get: if isValidId(rppId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(rppId) && isValidRpp(incoming());
+      allow delete: if isAdmin() && isValidId(rppId);
+    }
+
+    match /documents/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(docId) && isValidDocument(incoming());
+      allow update: if isValidId(docId) && isValidDocument(incoming()) && (
+        isAdmin() ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['downloads']) && incoming().downloads == existing().downloads + 1)
+      );
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    match /agenda/{agendaId} {
+      allow get: if isValidId(agendaId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(agendaId) && isValidAgenda(incoming());
+      allow delete: if isAdmin() && isValidId(agendaId);
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create, update: if isSuperAdmin() && isValidId(userId) && isValidAdminMember(incoming());
+      allow delete: if isSuperAdmin() && isValidId(userId);
+    }
+
+    match /portalAssets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(assetId) && isValidPortalAsset(incoming());
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+  }
+}
