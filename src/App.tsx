@@ -4,15 +4,23 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 import type { PageTab, PortalData } from './types';
 import { DEFAULT_PORTAL_DATA } from './data/defaultData';
 import { auth, googleProvider, SUPER_ADMIN_EMAIL } from './firebase';
 import {
   checkIsAdminInFirestore,
+  fetchPortalDataFromFirestore,
   seedDefaultDataToFirestore,
-  subscribePortalData,
 } from './services/firestorePortal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
@@ -23,10 +31,75 @@ import { RppView } from './components/RppView';
 import { ArchiveView } from './components/ArchiveView';
 import { AgendaView } from './components/AgendaView';
 import { AdminPanel } from './components/AdminPanel';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 interface ToastState {
   message: string;
   type: 'success' | 'error';
+}
+
+export interface AuthErrorInfo {
+  code?: string;
+  message: string;
+}
+
+function formatAuthError(err: unknown): AuthErrorInfo {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  if (code === 'auth/unauthorized-domain') {
+    return {
+      code,
+      message: `Domain "${host}" belum didaftarkan di Firebase Authentication (Authorized domains), sehingga login Google diblokir. Gunakan login Email & Password di atas atau tambahkan domain ini di Firebase Console.`,
+    };
+  }
+  if (code === 'auth/popup-blocked') {
+    return {
+      code,
+      message: 'Browser memblokir jendela popup login Google. Gunakan form Email & Password atau tombol Masuk Mode Redirect.',
+    };
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return {
+      code,
+      message: 'Jendela login Google ditutup sebelum selesai. Silakan coba klik masuk lagi.',
+    };
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
+    return {
+      code,
+      message: 'Email atau password admin tidak sesuai. Periksa kembali akun yang Anda buat di Firebase Authentication.',
+    };
+  }
+  if (code === 'auth/invalid-email') {
+    return {
+      code,
+      message: 'Format email admin tidak valid.',
+    };
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return {
+      code,
+      message: 'Provider login Email/Password belum diaktifkan di Firebase Console (Authentication -> Sign-in method -> Email/Password -> Enable).',
+    };
+  }
+  if (code === 'auth/too-many-requests') {
+    return {
+      code,
+      message: 'Terlalu banyak percobaan login gagal. Tunggu beberapa saat lalu coba lagi.',
+    };
+  }
+  return {
+    code,
+    message: err instanceof Error ? err.message : 'Gagal masuk ke akun Admin.',
+  };
 }
 
 function PortalShell() {
@@ -38,6 +111,7 @@ function PortalShell() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAdminAuthorized, setIsAdminAuthorized] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
+  const [authError, setAuthError] = useState<AuthErrorInfo | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const notify = useCallback((message: string, type: 'success' | 'error' = 'success') => {
@@ -50,21 +124,38 @@ function PortalShell() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Real-time Firestore subscription for all visitors
-  useEffect(() => {
-    const unsub = subscribePortalData(
-      (nextData, seeded) => {
-        setData(nextData);
-        setIsSeededInCloud(seeded);
-      },
-      () => {
-        setLoading(false);
-      }
-    );
-    return () => unsub();
+  const refreshPortalData = useCallback(async (forceRefresh = false) => {
+    try {
+      const res = await fetchPortalDataFromFirestore(forceRefresh);
+      setData(res.data);
+      setIsSeededInCloud(res.isSeededInCloud);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // Auth listener for Google Admin login
+  // Quota-efficient one-time Firestore fetch (with 90s session cache & localStorage asset cache)
+  useEffect(() => {
+    refreshPortalData(false).catch(() => setLoading(false));
+  }, [refreshPortalData]);
+
+  // Check redirect sign-in result (when popup was blocked and redirect fallback used)
+  useEffect(() => {
+    getRedirectResult(auth)
+      .then((res) => {
+        if (res?.user) {
+          setAuthError(null);
+          notify('Berhasil masuk dengan akun Google.');
+        }
+      })
+      .catch((err) => {
+        const formatted = formatAuthError(err);
+        setAuthError(formatted);
+        notify(formatted.message, 'error');
+      });
+  }, [notify]);
+
+  // Auth listener for Admin login (Google Super Admin or Email/Password allowlisted Admins)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
@@ -73,14 +164,13 @@ function PortalShell() {
         setAuthChecking(false);
         return;
       }
+      setAuthError(null);
       try {
         if (user.emailVerified && user.email === SUPER_ADMIN_EMAIL) {
           setIsAdminAuthorized(true);
-        } else if (user.emailVerified) {
+        } else {
           const isMember = await checkIsAdminInFirestore(user.uid);
           setIsAdminAuthorized(isMember);
-        } else {
-          setIsAdminAuthorized(false);
         }
       } catch {
         setIsAdminAuthorized(false);
@@ -97,31 +187,58 @@ function PortalShell() {
       seedDefaultDataToFirestore(false)
         .then((didSeed) => {
           if (didSeed) {
+            refreshPortalData(true).catch(() => {});
             notify('Data awal berhasil disinkronkan otomatis ke Firebase Firestore.');
           }
         })
         .catch(() => {});
     }
-  }, [isAdminAuthorized, loading, isSeededInCloud, notify]);
+  }, [isAdminAuthorized, loading, isSeededInCloud, notify, refreshPortalData]);
 
   const handleSelectTab = (tab: PageTab) => {
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSignInEmailPassword = async (email: string, password: string) => {
+    setAuthError(null);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      notify('Berhasil masuk dengan akun Admin.');
+    } catch (err) {
+      const formatted = formatAuthError(err);
+      setAuthError(formatted);
+      notify(formatted.message, 'error');
+    }
+  };
+
   const handleSignInGoogle = async () => {
+    setAuthError(null);
     try {
       await signInWithPopup(auth, googleProvider);
       notify('Berhasil masuk dengan akun Google.');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Login Google dibatalkan.';
-      notify(msg, 'error');
+      const formatted = formatAuthError(err);
+      setAuthError(formatted);
+      notify(formatted.message, 'error');
+    }
+  };
+
+  const handleSignInGoogleRedirect = async () => {
+    setAuthError(null);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      const formatted = formatAuthError(err);
+      setAuthError(formatted);
+      notify(formatted.message, 'error');
     }
   };
 
   const handleSignOutGoogle = async () => {
     try {
       await signOut(auth);
+      setAuthError(null);
       notify('Berhasil keluar dari sesi Admin.');
     } catch {
       notify('Gagal keluar sesi Admin.', 'error');
@@ -186,8 +303,12 @@ function PortalShell() {
                 currentUser={currentUser}
                 isAdminAuthorized={isAdminAuthorized}
                 authChecking={authChecking}
+                authError={authError}
+                onSignInEmailPassword={handleSignInEmailPassword}
                 onSignInGoogle={handleSignInGoogle}
+                onSignInGoogleRedirect={handleSignInGoogleRedirect}
                 onSignOutGoogle={handleSignOutGoogle}
+                onDataSynced={() => refreshPortalData(true)}
                 onNavigateHome={() => handleSelectTab('beranda')}
                 onNotify={notify}
               />
@@ -195,6 +316,8 @@ function PortalShell() {
           </>
         )}
       </main>
+
+      <OfflineIndicator />
     </div>
   );
 }

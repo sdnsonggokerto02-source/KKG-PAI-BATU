@@ -33,8 +33,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'sdn.songgokerto02@gmail.com' ||
+      return isSuperAdmin() || (
+        isSignedIn() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -278,7 +278,7 @@ service cloud.firestore {
     }
 
     match /admins/{userId} {
-      allow get: if isValidId(userId) && (isAdmin() || (isVerifiedUser() && request.auth.uid == userId));
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
       allow list: if isAdmin();
       allow create, update: if isSuperAdmin() && isValidId(userId) && isValidAdminMember(incoming());
       allow delete: if isSuperAdmin() && isValidId(userId);

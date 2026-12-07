@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { HomeSettings, PageTab } from '../types';
 import { SafeImage } from './SafeImage';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   settings: HomeSettings;
@@ -83,12 +84,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             })}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: In-app Install & Primary Admin Action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
             <button
               type="button"
               onClick={() => onSelectTab('admin')}
-              className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#004b8e] ${
+              className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#004b8e] ${
                 activeTab === 'admin'
                   ? 'bg-[#f2552c] text-white hover:bg-[#d9431d]'
                   : 'bg-[#004b8e] text-white hover:bg-[#003566]'

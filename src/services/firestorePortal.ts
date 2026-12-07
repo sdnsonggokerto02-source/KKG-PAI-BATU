@@ -4,7 +4,9 @@ import {
   getDoc,
   getDocs,
   increment,
+  limit,
   onSnapshot,
+  query,
   setDoc,
   updateDoc,
   writeBatch,
@@ -231,6 +233,105 @@ function sortByOrder<T extends { sortOrder?: number }>(list: T[]): T[] {
   return [...list].sort((a, b) => (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999));
 }
 
+const PORTAL_CACHE_KEY = 'kkg_portal_cache_v1';
+const PORTAL_CACHE_TTL_MS = 90 * 1000;
+
+export function invalidatePortalCache(): void {
+  try {
+    sessionStorage.removeItem(PORTAL_CACHE_KEY);
+  } catch {
+    // ignore storage access issues
+  }
+}
+
+function readCachedPortal(): { data: PortalData; isSeededInCloud: boolean } | null {
+  try {
+    const raw = sessionStorage.getItem(PORTAL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      ts?: number;
+      isSeededInCloud?: boolean;
+      data?: PortalData;
+    };
+    if (!parsed.ts || !parsed.data || Date.now() - parsed.ts > PORTAL_CACHE_TTL_MS) {
+      return null;
+    }
+    return {
+      data: parsed.data,
+      isSeededInCloud: Boolean(parsed.isSeededInCloud),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedPortal(data: PortalData, isSeededInCloud: boolean): void {
+  try {
+    sessionStorage.setItem(
+      PORTAL_CACHE_KEY,
+      JSON.stringify({ ts: Date.now(), isSeededInCloud, data })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export async function fetchPortalDataFromFirestore(
+  forceRefresh = false
+): Promise<{ data: PortalData; isSeededInCloud: boolean }> {
+  if (!forceRefresh) {
+    const cached = readCachedPortal();
+    if (cached) return cached;
+  }
+
+  const keys: CollectionKey[] = [
+    'videos',
+    'news',
+    'gallery',
+    'games',
+    'media',
+    'rpp',
+    'documents',
+    'agenda',
+  ];
+
+  try {
+    const settingsSnap = await getDoc(doc(db, 'portalSettings', 'main'));
+    const settingsExists = settingsSnap.exists();
+    const nextData: PortalData = structuredClone(DEFAULT_PORTAL_DATA);
+
+    if (settingsExists) {
+      const raw = settingsSnap.data() as Partial<HomeSettings>;
+      nextData.settings = {
+        ...DEFAULT_PORTAL_DATA.settings,
+        ...raw,
+        adminPin: '',
+      };
+    }
+
+    const colSnaps = await Promise.all(
+      keys.map((key) => getDocs(query(collection(db, key), limit(100))))
+    );
+
+    keys.forEach((key, index) => {
+      const snap = colSnaps[index];
+      if (snap.empty && !settingsExists) {
+        // Keep bundled fallback until cloud is seeded
+        return;
+      }
+      const items = sortByOrder(
+        snap.docs.map((d) => d.data() as PortalData[typeof key][number] & { sortOrder?: number })
+      );
+      (nextData[key] as unknown) = items;
+    });
+
+    writeCachedPortal(nextData, settingsExists);
+    return { data: nextData, isSeededInCloud: settingsExists };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, 'portalSettings/main');
+  }
+}
+
 export function subscribePortalData(
   onData: (data: PortalData, isSeededInCloud: boolean) => void,
   onReady?: () => void
@@ -321,6 +422,7 @@ export async function saveSettingsToFirestore(settings: HomeSettings): Promise<v
   const path = 'portalSettings/main';
   try {
     await setDoc(doc(db, 'portalSettings', 'main'), sanitizeSettingsForFirestore(settings));
+    invalidatePortalCache();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -347,6 +449,7 @@ export async function saveCollectionToFirestore<K extends CollectionKey>(
       batch.set(doc(db, key, String(row.id)), row);
     }
     await batch.commit();
+    invalidatePortalCache();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, key);
   }
@@ -373,6 +476,7 @@ export async function seedDefaultDataToFirestore(force = false): Promise<boolean
     for (const k of keys) {
       await saveCollectionToFirestore(k, DEFAULT_PORTAL_DATA[k]);
     }
+    invalidatePortalCache();
     return true;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'portalSettings/main');
@@ -386,6 +490,7 @@ export async function incrementDocumentHitInFirestore(docId: string): Promise<vo
     const snap = await getDoc(ref);
     if (!snap.exists()) return;
     await updateDoc(ref, { downloads: increment(1) });
+    invalidatePortalCache();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -438,11 +543,47 @@ export async function removeAdminMemberInFirestore(uid: string): Promise<void> {
 
 const portalAssetCache = new Map<string, string>();
 const portalAssetPending = new Map<string, Promise<string | null>>();
+const ASSET_LS_PREFIX = 'kkg_fb_asset_';
+
+function readAssetFromLocalStorage(cleanId: string): string | null {
+  try {
+    return localStorage.getItem(`${ASSET_LS_PREFIX}${cleanId}`);
+  } catch {
+    return null;
+  }
+}
+
+function writeAssetToLocalStorage(cleanId: string, dataUrl: string): void {
+  try {
+    localStorage.setItem(`${ASSET_LS_PREFIX}${cleanId}`, dataUrl);
+  } catch {
+    // Evict older cached assets if localStorage is full, then retry once
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(ASSET_LS_PREFIX)) keys.push(k);
+      }
+      keys.sort().slice(0, Math.ceil(keys.length / 2)).forEach((k) => {
+        localStorage.removeItem(k);
+      });
+      localStorage.setItem(`${ASSET_LS_PREFIX}${cleanId}`, dataUrl);
+    } catch {
+      // ignore if still exceeding browser storage
+    }
+  }
+}
 
 export async function resolvePortalAssetUrl(assetId: string): Promise<string | null> {
   const cleanId = sanitizeId(assetId, 'asset', 0);
   const cached = portalAssetCache.get(cleanId);
   if (cached) return cached;
+
+  const lsCached = readAssetFromLocalStorage(cleanId);
+  if (lsCached) {
+    portalAssetCache.set(cleanId, lsCached);
+    return lsCached;
+  }
 
   const existingPromise = portalAssetPending.get(cleanId);
   if (existingPromise) return existingPromise;
@@ -454,6 +595,7 @@ export async function resolvePortalAssetUrl(assetId: string): Promise<string | n
       const dataUrl = String((snap.data() as { dataUrl?: string }).dataUrl || '');
       if (dataUrl) {
         portalAssetCache.set(cleanId, dataUrl);
+        writeAssetToLocalStorage(cleanId, dataUrl);
         return dataUrl;
       }
       return null;
@@ -486,67 +628,70 @@ async function compressImageForCloud(file: File): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const maxDim = 960;
-      let { width, height } = img;
-      if (width > maxDim || height > maxDim) {
-        const ratio = Math.min(maxDim / width, maxDim / height);
-        width = Math.max(1, Math.round(width * ratio));
-        height = Math.max(1, Math.round(height * ratio));
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
+      // Keep original PNG if already compact to preserve alpha transparency
+      if (file.type === 'image/png' && rawUrl.length <= 700000) {
         resolve(rawUrl);
         return;
       }
-      ctx.drawImage(img, 0, 0, width, height);
-      const compressed = canvas.toDataURL('image/jpeg', 0.78);
-      resolve(compressed.length < rawUrl.length ? compressed : rawUrl);
+
+      const presets: [number, number][] = [
+        [960, 0.78],
+        [800, 0.68],
+        [640, 0.56],
+        [480, 0.48],
+      ];
+
+      let best = rawUrl;
+      for (const [maxDim, quality] of presets) {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) break;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        if (compressed.length < best.length) {
+          best = compressed;
+        }
+        if (best.length <= 700000) {
+          break;
+        }
+      }
+      resolve(best);
     };
     img.onerror = () => resolve(rawUrl);
     img.src = rawUrl;
   });
 }
 
-export async function uploadImageAsset(file: File, idToken?: string): Promise<string> {
+export async function uploadImageAsset(file: File): Promise<string> {
   const dataUrl = await compressImageForCloud(file);
-  if (dataUrl.length <= 720000) {
-    const assetId = `asset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const path = `portalAssets/${assetId}`;
-    try {
-      await setDoc(doc(db, 'portalAssets', assetId), {
-        id: assetId,
-        fileName: clip(file.name, 140, 'image.jpg'),
-        dataUrl,
-        createdAt: new Date().toISOString().slice(0, 80),
-      });
-      portalAssetCache.set(assetId, dataUrl);
-      return `fb-asset://${assetId}`;
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, path);
-    }
+  if (dataUrl.length > 720000) {
+    throw new Error(
+      'Ukuran file .GIF melebihi batas 500 KB untuk sinkronisasi cloud Firebase & Vercel. Kompres .GIF di bawah 500 KB atau tempel URL gambar.'
+    );
   }
 
-  // Fallback for large animated GIFs when Express upload endpoint is present
-  if (idToken) {
-    const res = await fetch('/api/upload', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify({ fileName: file.name, dataUrl }),
+  const assetId = `asset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const path = `portalAssets/${assetId}`;
+  try {
+    await setDoc(doc(db, 'portalAssets', assetId), {
+      id: assetId,
+      fileName: clip(file.name, 140, 'image.jpg'),
+      dataUrl,
+      createdAt: new Date().toISOString().slice(0, 80),
     });
-    if (res.ok) {
-      const json = (await res.json()) as { url?: string };
-      if (json.url) return json.url;
-    }
+    portalAssetCache.set(assetId, dataUrl);
+    return `fb-asset://${assetId}`;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
-
-  throw new Error(
-    'Ukuran file .GIF melebihi batas 500 KB untuk sinkronisasi Firebase/Vercel. Kompres .GIF atau tempel URL gambar.'
-  );
 }
-

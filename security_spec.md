@@ -1,7 +1,7 @@
 # Security Specification — KKG PAI Kota Batu Portal
 
 ## 1. Data Invariants
-1. Seluruh koleksi konten portal (`/portalSettings`, `/videos`, `/news`, `/gallery`, `/games`, `/media`, `/rpp`, `/documents`, `/agenda`) bersifat **public read** untuk sinkronisasi real-time oleh guru, siswa, dan masyarakat, namun operasi **create**, **update**, dan **delete** wajib melalui verifikasi **Admin Terautentikasi** (`isAdmin()`) dengan `request.auth.token.email_verified == true`.
+1. Seluruh koleksi konten portal (`/portalSettings`, `/videos`, `/news`, `/gallery`, `/games`, `/media`, `/rpp`, `/documents`, `/agenda`) bersifat **public read**, namun operasi **create**, **update**, dan **delete** wajib melalui verifikasi **Admin Terautentikasi** (`isAdmin()`): Super Admin (`sdn.songgokerto02@gmail.com` dengan `email_verified == true`) atau pengurus yang UID-nya terdaftar di `/admins/{uid}`.
 2. Satu-satunya mutasi non-admin yang diizinkan adalah penambahan `downloads` secara atomik sebesar tepat `+1` pada `/documents/{docId}` dengan `affectedKeys().hasOnly(['downloads'])`.
 3. Seluruh field ID dokumen wajib lolos regex `^[a-zA-Z0-9_\-]+$` dan panjang `<= 128` karakter.
 4. Seluruh string memiliki batas `.size() <= MAX` sesuai `firebase-blueprint.json` untuk mencegah Denial of Wallet.
