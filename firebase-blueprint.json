@@ -16,7 +16,7 @@
         "ctaButtonLabel": { "type": "string", "maxLength": 80 },
         "ctaButtonTarget": {
           "type": "string",
-          "enum": ["beranda", "game", "media", "rpp", "arsip", "agenda", "admin"]
+          "enum": ["beranda", "game", "media", "rpp", "arsip", "agenda", "aspirasi", "admin"]
         },
         "email": { "type": "string", "maxLength": 160 },
         "phone": { "type": "string", "maxLength": 60 },
@@ -230,6 +230,45 @@
         "createdAt": { "type": "string", "maxLength": 80 }
       },
       "required": ["id", "fileName", "dataUrl", "createdAt"]
+    },
+    "AspirationItem": {
+      "title": "AspirationItem",
+      "description": "Aspirasi, usulan, dan masukan GPAI Kota Batu beserta status tindak lanjut dan tanggapan pengurus KKG PAI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "namaGuru": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "asalSekolah": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "kecamatan": { "type": "string", "enum": ["Batu", "Junrejo", "Bumiaji"] },
+        "kategori": {
+          "type": "string",
+          "enum": [
+            "Kurikulum & Modul",
+            "Pelatihan & Kompetensi",
+            "Pentas PAI & Lomba",
+            "Sarana & Digitalisasi",
+            "Kesejahteraan & Kebijakan"
+          ]
+        },
+        "judul": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "pesan": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["Diterima", "Ditindaklanjuti", "Selesai"] },
+        "tanggapanAdmin": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": [
+        "id",
+        "namaGuru",
+        "asalSekolah",
+        "kecamatan",
+        "kategori",
+        "judul",
+        "pesan",
+        "status",
+        "tanggapanAdmin",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -276,6 +315,10 @@
     "/portalAssets/{assetId}": {
       "schema": { "$ref": "#/entities/PortalAsset" },
       "description": "Penyimpanan aset gambar/cover/GIF terkompresi untuk deployment statis seperti Vercel."
+    },
+    "/aspirations/{aspId}": {
+      "schema": { "$ref": "#/entities/AspirationItem" },
+      "description": "Aspirasi dan masukan GPAI Kota Batu. Publik dapat membaca dan mengirim aspirasi baru berstatus 'Diterima', sedangkan tindak lanjut & moderasi hanya oleh Admin."
     }
   }
 }

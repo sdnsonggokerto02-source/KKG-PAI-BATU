@@ -185,6 +185,7 @@ function readDb(): PortalData {
       rpp: parsed.rpp ?? DEFAULT_PORTAL_DATA.rpp,
       documents: parsed.documents ?? DEFAULT_PORTAL_DATA.documents,
       agenda: parsed.agenda ?? DEFAULT_PORTAL_DATA.agenda,
+      aspirations: parsed.aspirations ?? DEFAULT_PORTAL_DATA.aspirations,
     };
   } catch {
     return structuredClone(DEFAULT_PORTAL_DATA);

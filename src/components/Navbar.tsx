@@ -6,6 +6,7 @@ import {
   FileText,
   FolderArchive,
   CalendarDays,
+  MessageSquarePlus,
   SlidersHorizontal,
 } from 'lucide-react';
 import type { HomeSettings, PageTab } from '../types';
@@ -26,6 +27,7 @@ const NAV_ITEMS: { id: PageTab; label: string; shortLabel: string; icon: React.C
   { id: 'rpp', label: 'RPP', shortLabel: 'RPP', icon: FileText },
   { id: 'arsip', label: 'Arsip', shortLabel: 'Arsip', icon: FolderArchive },
   { id: 'agenda', label: 'Agenda', shortLabel: 'Agenda', icon: CalendarDays },
+  { id: 'aspirasi', label: 'Aspirasi', shortLabel: 'Aspirasi', icon: MessageSquarePlus },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -106,7 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Glide-style Bottom Tab Bar (under 15% mobile viewport height) */}
       <nav
         aria-label="Navigasi Seluler"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-1 py-1.5 grid grid-cols-6 gap-1"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-0.5 py-1.5 grid grid-cols-7 gap-0.5"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;

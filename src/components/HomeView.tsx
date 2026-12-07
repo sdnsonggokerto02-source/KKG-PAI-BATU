@@ -18,6 +18,7 @@ import {
   BookOpen,
   CalendarCheck,
   ExternalLink,
+  MessageSquarePlus,
 } from 'lucide-react';
 import type {
   GalleryItem,
@@ -192,7 +193,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, onNavigate }) => {
           <div className="h-1 w-20 bg-[#f2552c] rounded-full hidden sm:block" />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           {[
             {
               tab: 'game' as PageTab,
@@ -223,6 +224,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, onNavigate }) => {
               title: 'Agenda Tahunan',
               desc: `${data.agenda.length} jadwal kegiatan Kota Batu`,
               icon: CalendarDays,
+            },
+            {
+              tab: 'aspirasi' as PageTab,
+              title: 'Aspirasi GPAI',
+              desc: `${data.aspirations.length} masukan & usulan guru PAI`,
+              icon: MessageSquarePlus,
             },
           ].map((card) => {
             const Icon = card.icon;
@@ -512,6 +519,32 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, onNavigate }) => {
         </div>
       </section>
 
+      {/* Kolom Aspirasi GPAI Kota Batu Callout */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-10">
+        <div className="bg-gradient-to-r from-[#004b8e] to-[#003566] rounded-2xl p-6 sm:p-8 text-white flex flex-col md:flex-row md:items-center justify-between gap-6 border border-[#003566]">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-orange-300">
+              <MessageSquarePlus className="w-4 h-4" />
+              <span>Kolom Aspirasi GPAI Kota Batu</span>
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+              Punya Usulan Program, Pelatihan, atau Kebutuhan Perangkat Ajar?
+            </h2>
+            <p className="text-sm text-slate-100/90 leading-relaxed">
+              Sampaikan aspirasi Anda secara langsung untuk kemajuan bersama Guru Pendidikan Agama Islam SD di Kecamatan Batu, Junrejo, dan Bumiaji.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('aspirasi')}
+            className="inline-flex items-center gap-2 px-5 py-3 bg-[#f2552c] hover:bg-[#d9431d] text-white text-sm font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <MessageSquarePlus className="w-4 h-4" />
+            <span>Tulis Aspirasi GPAI ({data.aspirations.length})</span>
+          </button>
+        </div>
+      </section>
+
       {/* Footer Institusional (Al Azhar 3-column footer + copyright bar) */}
       <footer className="bg-white border-t border-slate-200 mt-4">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -575,6 +608,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ data, onNavigate }) => {
               <li>
                 <button type="button" onClick={() => onNavigate('agenda')} className="hover:text-[#004b8e] cursor-pointer">
                   Agenda Kegiatan Tahunan
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => onNavigate('aspirasi')} className="hover:text-[#004b8e] cursor-pointer">
+                  Kolom Aspirasi GPAI Kota Batu
                 </button>
               </li>
             </ul>

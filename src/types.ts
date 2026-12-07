@@ -5,6 +5,7 @@ export type PageTab =
   | 'rpp'
   | 'arsip'
   | 'agenda'
+  | 'aspirasi'
   | 'admin';
 
 export interface HeroSlide {
@@ -130,6 +131,31 @@ export interface AgendaItem {
   description: string;
 }
 
+export type AspirationKecamatan = 'Batu' | 'Junrejo' | 'Bumiaji';
+
+export type AspirationCategory =
+  | 'Kurikulum & Modul'
+  | 'Pelatihan & Kompetensi'
+  | 'Pentas PAI & Lomba'
+  | 'Sarana & Digitalisasi'
+  | 'Kesejahteraan & Kebijakan';
+
+export type AspirationStatus = 'Diterima' | 'Ditindaklanjuti' | 'Selesai';
+
+export interface AspirationItem {
+  id: string;
+  namaGuru: string;
+  asalSekolah: string;
+  kecamatan: AspirationKecamatan;
+  kategori: AspirationCategory;
+  judul: string;
+  pesan: string;
+  status: AspirationStatus;
+  tanggapanAdmin: string;
+  createdAt: string;
+  sortOrder?: number;
+}
+
 export interface AdminMember {
   uid: string;
   email: string;
@@ -147,4 +173,5 @@ export interface PortalData {
   rpp: RppItem[];
   documents: DocumentItem[];
   agenda: AgendaItem[];
+  aspirations: AspirationItem[];
 }

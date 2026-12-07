@@ -65,7 +65,7 @@ service cloud.firestore {
         && (data.heroSlides.size() == 0 || data.heroSlides[0] is map)
         && data.ctaText is string && data.ctaText.size() <= 300
         && data.ctaButtonLabel is string && data.ctaButtonLabel.size() <= 80
-        && data.ctaButtonTarget in ['beranda', 'game', 'media', 'rpp', 'arsip', 'agenda', 'admin']
+        && data.ctaButtonTarget in ['beranda', 'game', 'media', 'rpp', 'arsip', 'agenda', 'aspirasi', 'admin']
         && data.email is string && data.email.size() <= 160
         && data.phone is string && data.phone.size() <= 60
         && data.address is string && data.address.size() <= 300
@@ -209,6 +209,34 @@ service cloud.firestore {
         && data.createdAt is string && data.createdAt.size() <= 80;
     }
 
+    function isValidAspiration(data) {
+      return data.keys().hasAll([
+          'id', 'namaGuru', 'asalSekolah', 'kecamatan', 'kategori',
+          'judul', 'pesan', 'status', 'tanggapanAdmin', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'namaGuru', 'asalSekolah', 'kecamatan', 'kategori',
+          'judul', 'pesan', 'status', 'tanggapanAdmin', 'createdAt', 'sortOrder'
+        ])
+        && isValidId(data.id)
+        && data.namaGuru is string && data.namaGuru.size() >= 2 && data.namaGuru.size() <= 120
+        && data.asalSekolah is string && data.asalSekolah.size() >= 2 && data.asalSekolah.size() <= 160
+        && data.kecamatan in ['Batu', 'Junrejo', 'Bumiaji']
+        && data.kategori in [
+          'Kurikulum & Modul',
+          'Pelatihan & Kompetensi',
+          'Pentas PAI & Lomba',
+          'Sarana & Digitalisasi',
+          'Kesejahteraan & Kebijakan'
+        ]
+        && data.judul is string && data.judul.size() >= 3 && data.judul.size() <= 200
+        && data.pesan is string && data.pesan.size() >= 5 && data.pesan.size() <= 2000
+        && data.status in ['Diterima', 'Ditindaklanjuti', 'Selesai']
+        && data.tanggapanAdmin is string && data.tanggapanAdmin.size() <= 1500
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 60
+        && isValidOptSortOrder(data);
+    }
+
     // Collection Rules
     match /portalSettings/{settingId} {
       allow get: if isValidId(settingId);
@@ -289,6 +317,20 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if isAdmin() && isValidId(assetId) && isValidPortalAsset(incoming());
       allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    match /aspirations/{aspId} {
+      allow get: if isValidId(aspId);
+      allow list: if true;
+      allow create: if isValidId(aspId)
+        && incoming().id == aspId
+        && isValidAspiration(incoming())
+        && (
+          isAdmin() ||
+          (incoming().status == 'Diterima' && incoming().tanggapanAdmin == '')
+        );
+      allow update: if isAdmin() && isValidId(aspId) && incoming().id == aspId && isValidAspiration(incoming());
+      allow delete: if isAdmin() && isValidId(aspId);
     }
   }
 }

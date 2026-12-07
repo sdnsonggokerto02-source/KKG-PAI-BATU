@@ -21,6 +21,10 @@ import {
 import type {
   AdminMember,
   AgendaItem,
+  AspirationCategory,
+  AspirationItem,
+  AspirationKecamatan,
+  AspirationStatus,
   DocumentItem,
   GalleryItem,
   GameItem,
@@ -73,7 +77,8 @@ type AdminTab =
   | 'media'
   | 'rpp'
   | 'documents'
-  | 'agenda';
+  | 'agenda'
+  | 'aspirations';
 
 const ADMIN_TABS: { id: AdminTab; label: string }[] = [
   { id: 'settings', label: 'Beranda & Header' },
@@ -85,6 +90,7 @@ const ADMIN_TABS: { id: AdminTab; label: string }[] = [
   { id: 'rpp', label: 'RPP / Modul' },
   { id: 'documents', label: 'Arsip Dokumen' },
   { id: 'agenda', label: 'Agenda Tahunan' },
+  { id: 'aspirations', label: 'Aspirasi GPAI' },
 ];
 
 const cellInputClass =
@@ -159,6 +165,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [rppDraft, _setRppDraft] = useState<RppItem[]>(data.rpp);
   const [documentsDraft, _setDocumentsDraft] = useState<DocumentItem[]>(data.documents);
   const [agendaDraft, _setAgendaDraft] = useState<AgendaItem[]>(data.agenda);
+  const [aspirationsDraft, _setAspirationsDraft] = useState<AspirationItem[]>(data.aspirations);
 
   const setSettingsDraft = useCallback(
     (val: React.SetStateAction<HomeSettings>) => {
@@ -223,6 +230,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     },
     [markDirty]
   );
+  const setAspirationsDraft = useCallback(
+    (val: React.SetStateAction<AspirationItem[]>) => {
+      markDirty('aspirations');
+      _setAspirationsDraft(val);
+    },
+    [markDirty]
+  );
 
   useEffect(() => {
     if (!dirtyTabsRef.current.has('settings')) _setSettingsDraft(data.settings);
@@ -234,6 +248,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (!dirtyTabsRef.current.has('rpp')) _setRppDraft(data.rpp);
     if (!dirtyTabsRef.current.has('documents')) _setDocumentsDraft(data.documents);
     if (!dirtyTabsRef.current.has('agenda')) _setAgendaDraft(data.agenda);
+    if (!dirtyTabsRef.current.has('aspirations')) _setAspirationsDraft(data.aspirations);
   }, [data]);
 
   const isSuperAdmin =
@@ -995,6 +1010,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <option value="media">Media</option>
                       <option value="arsip">Arsip</option>
                       <option value="agenda">Agenda</option>
+                      <option value="aspirasi">Aspirasi GPAI</option>
                     </select>
                   </div>
                 </div>
@@ -2410,6 +2426,189 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setAgendaDraft(agendaDraft.filter((a) => a.id !== row.id))}
+                        className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableShell>
+        )}
+
+        {/* TAB 10: ASPIRASI GPAI KOTA BATU */}
+        {activeTab === 'aspirations' && (
+          <TableShell
+            title="Moderasi & Tindak Lanjut Aspirasi GPAI Kota Batu"
+            subtitle="Tinjau aspirasi guru PAI yang masuk dari Kecamatan Batu, Junrejo, dan Bumiaji, ubah status, dan tulis tanggapan resmi pengurus."
+            onAdd={() =>
+              setAspirationsDraft([
+                {
+                  id: `asp-${Date.now()}`,
+                  namaGuru: 'Guru PAI Kota Batu',
+                  asalSekolah: 'SDN Kota Batu',
+                  kecamatan: 'Batu',
+                  kategori: 'Kurikulum & Modul',
+                  judul: 'Usulan Program KKG PAI Baru',
+                  pesan: 'Tuliskan deskripsi usulan atau masukan di sini.',
+                  status: 'Diterima',
+                  tanggapanAdmin: '',
+                  createdAt: '07 Des 2026',
+                },
+                ...aspirationsDraft,
+              ])
+            }
+            onSave={() => saveCollection('aspirations', aspirationsDraft, 'Aspirasi GPAI')}
+            saving={saving}
+          >
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <th className="py-2.5 px-3 w-10">#</th>
+                  <th className="py-2.5 px-3">Nama Guru</th>
+                  <th className="py-2.5 px-3">Asal Sekolah</th>
+                  <th className="py-2.5 px-3">Kecamatan</th>
+                  <th className="py-2.5 px-3">Kategori</th>
+                  <th className="py-2.5 px-3">Judul Aspirasi</th>
+                  <th className="py-2.5 px-3">Isi Aspirasi</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Tanggapan Pengurus</th>
+                  <th className="py-2.5 px-3">Tanggal</th>
+                  <th className="py-2.5 px-3 w-12 text-center">Hapus</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {aspirationsDraft.map((row, idx) => (
+                  <tr key={row.id} className="align-top">
+                    <td className="py-2.5 px-3 text-xs font-mono text-slate-500 tabular-nums">{idx + 1}</td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="text"
+                        value={row.namaGuru}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, namaGuru: e.target.value };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellInputClass}
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="text"
+                        value={row.asalSekolah}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, asalSekolah: e.target.value };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellInputClass}
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <select
+                        value={row.kecamatan}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, kecamatan: e.target.value as AspirationKecamatan };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellInputClass}
+                      >
+                        <option value="Batu">Batu</option>
+                        <option value="Junrejo">Junrejo</option>
+                        <option value="Bumiaji">Bumiaji</option>
+                      </select>
+                    </td>
+                    <td className="py-2 px-2">
+                      <select
+                        value={row.kategori}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, kategori: e.target.value as AspirationCategory };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellInputClass}
+                      >
+                        <option value="Kurikulum & Modul">Kurikulum &amp; Modul</option>
+                        <option value="Pelatihan & Kompetensi">Pelatihan &amp; Kompetensi</option>
+                        <option value="Pentas PAI & Lomba">Pentas PAI &amp; Lomba</option>
+                        <option value="Sarana & Digitalisasi">Sarana &amp; Digitalisasi</option>
+                        <option value="Kesejahteraan & Kebijakan">Kesejahteraan &amp; Kebijakan</option>
+                      </select>
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="text"
+                        value={row.judul}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, judul: e.target.value };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellInputClass}
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <textarea
+                        rows={2}
+                        value={row.pesan}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, pesan: e.target.value };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellAreaClass}
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <select
+                        value={row.status}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, status: e.target.value as AspirationStatus };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellInputClass}
+                      >
+                        <option value="Diterima">Diterima</option>
+                        <option value="Ditindaklanjuti">Ditindaklanjuti</option>
+                        <option value="Selesai">Selesai</option>
+                      </select>
+                    </td>
+                    <td className="py-2 px-2">
+                      <textarea
+                        rows={2}
+                        value={row.tanggapanAdmin}
+                        placeholder="Tulis tanggapan resmi pengurus KKG PAI..."
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, tanggapanAdmin: e.target.value };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellAreaClass}
+                      />
+                    </td>
+                    <td className="py-2 px-2">
+                      <input
+                        type="text"
+                        value={row.createdAt}
+                        onChange={(e) => {
+                          const next = [...aspirationsDraft];
+                          next[idx] = { ...row, createdAt: e.target.value };
+                          setAspirationsDraft(next);
+                        }}
+                        className={cellInputClass}
+                      />
+                    </td>
+                    <td className="py-2 px-2 text-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAspirationsDraft(aspirationsDraft.filter((a) => a.id !== row.id))
+                        }
                         className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />

@@ -30,6 +30,7 @@ import { MediaView } from './components/MediaView';
 import { RppView } from './components/RppView';
 import { ArchiveView } from './components/ArchiveView';
 import { AgendaView } from './components/AgendaView';
+import { AspirationView } from './components/AspirationView';
 import { AdminPanel } from './components/AdminPanel';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -296,6 +297,18 @@ function PortalShell() {
             {activeTab === 'rpp' && <RppView rppList={data.rpp} />}
             {activeTab === 'arsip' && <ArchiveView documents={data.documents} />}
             {activeTab === 'agenda' && <AgendaView agenda={data.agenda} />}
+            {activeTab === 'aspirasi' && (
+              <AspirationView
+                aspirations={data.aspirations}
+                onAspirationCreated={(created) =>
+                  setData((prev) => ({
+                    ...prev,
+                    aspirations: [created, ...prev.aspirations],
+                  }))
+                }
+                onNotify={notify}
+              />
+            )}
             {activeTab === 'admin' && (
               <AdminPanel
                 data={data}

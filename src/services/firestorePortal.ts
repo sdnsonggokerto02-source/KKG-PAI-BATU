@@ -17,6 +17,10 @@ import { DEFAULT_PORTAL_DATA } from '../data/defaultData';
 import type {
   AdminMember,
   AgendaItem,
+  AspirationCategory,
+  AspirationItem,
+  AspirationKecamatan,
+  AspirationStatus,
   DocumentItem,
   GalleryItem,
   GameItem,
@@ -36,7 +40,8 @@ export type CollectionKey =
   | 'media'
   | 'rpp'
   | 'documents'
-  | 'agenda';
+  | 'agenda'
+  | 'aspirations';
 
 const sanitizeId = (id: string, fallbackPrefix: string, index: number): string => {
   const clean = String(id || '')
@@ -66,6 +71,7 @@ export function sanitizeSettingsForFirestore(settings: HomeSettings) {
     'rpp',
     'arsip',
     'agenda',
+    'aspirasi',
     'admin',
   ]);
 
@@ -226,6 +232,41 @@ function sanitizeCollectionItem(
         sortOrder,
       };
     }
+    case 'aspirations': {
+      const validKec = new Set(['Batu', 'Junrejo', 'Bumiaji']);
+      const validCats = new Set([
+        'Kurikulum & Modul',
+        'Pelatihan & Kompetensi',
+        'Pentas PAI & Lomba',
+        'Sarana & Digitalisasi',
+        'Kesejahteraan & Kebijakan',
+      ]);
+      const validStatuses = new Set(['Diterima', 'Ditindaklanjuti', 'Selesai']);
+
+      const namaGuruRaw = clip(String(item.namaGuru || '').trim(), 120);
+      const asalSekolahRaw = clip(String(item.asalSekolah || '').trim(), 160);
+      const judulRaw = clip(String(item.judul || '').trim(), 200);
+      const pesanRaw = clip(String(item.pesan || '').trim(), 2000);
+      const createdRaw = clip(String(item.createdAt || '').trim(), 60);
+
+      const kec = String(item.kecamatan || 'Batu');
+      const cat = String(item.kategori || 'Kurikulum & Modul');
+      const status = String(item.status || 'Diterima');
+
+      return {
+        id,
+        namaGuru: namaGuruRaw.length >= 2 ? namaGuruRaw : 'Guru PAI',
+        asalSekolah: asalSekolahRaw.length >= 2 ? asalSekolahRaw : 'SD Kota Batu',
+        kecamatan: validKec.has(kec) ? kec : 'Batu',
+        kategori: validCats.has(cat) ? cat : 'Kurikulum & Modul',
+        judul: judulRaw.length >= 3 ? judulRaw : 'Aspirasi GPAI',
+        pesan: pesanRaw.length >= 5 ? pesanRaw : 'Usulan untuk KKG PAI Kota Batu.',
+        status: validStatuses.has(status) ? status : 'Diterima',
+        tanggapanAdmin: clip(item.tanggapanAdmin, 1500),
+        createdAt: createdRaw.length >= 1 ? createdRaw : 'Hari ini',
+        sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : sortOrder,
+      };
+    }
   }
 }
 
@@ -293,6 +334,7 @@ export async function fetchPortalDataFromFirestore(
     'rpp',
     'documents',
     'agenda',
+    'aspirations',
   ];
 
   try {
@@ -339,7 +381,7 @@ export function subscribePortalData(
   let settingsExists = false;
   let currentData: PortalData = structuredClone(DEFAULT_PORTAL_DATA);
   let settledCount = 0;
-  const totalStreams = 9;
+  const totalStreams = 10;
   let readyFired = false;
 
   const markSettled = () => {
@@ -412,6 +454,7 @@ export function subscribePortalData(
   subscribeList('rpp', DEFAULT_PORTAL_DATA.rpp as RppItem[]);
   subscribeList('documents', DEFAULT_PORTAL_DATA.documents as DocumentItem[]);
   subscribeList('agenda', DEFAULT_PORTAL_DATA.agenda as AgendaItem[]);
+  subscribeList('aspirations', DEFAULT_PORTAL_DATA.aspirations as AspirationItem[]);
 
   return () => {
     unsubs.forEach((fn) => fn());
@@ -472,6 +515,7 @@ export async function seedDefaultDataToFirestore(force = false): Promise<boolean
       'rpp',
       'documents',
       'agenda',
+      'aspirations',
     ];
     for (const k of keys) {
       await saveCollectionToFirestore(k, DEFAULT_PORTAL_DATA[k]);
@@ -480,6 +524,78 @@ export async function seedDefaultDataToFirestore(force = false): Promise<boolean
     return true;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'portalSettings/main');
+  }
+}
+
+export interface SubmitAspirationInput {
+  namaGuru: string;
+  asalSekolah: string;
+  kecamatan: AspirationKecamatan;
+  kategori: AspirationCategory;
+  judul: string;
+  pesan: string;
+}
+
+function formatAspirationDate(date: Date): string {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = months[date.getMonth()] || 'Des';
+  const year = date.getFullYear();
+  return `${day} ${month} ${year}`;
+}
+
+export async function submitAspirationToFirestore(
+  input: SubmitAspirationInput
+): Promise<AspirationItem> {
+  const namaGuru = clip(input.namaGuru.trim(), 120);
+  const asalSekolah = clip(input.asalSekolah.trim(), 160);
+  const judul = clip(input.judul.trim(), 200);
+  const pesan = clip(input.pesan.trim(), 2000);
+
+  if (namaGuru.length < 2) {
+    throw new Error('Nama Guru minimal 2 karakter.');
+  }
+  if (asalSekolah.length < 2) {
+    throw new Error('Asal Sekolah minimal 2 karakter.');
+  }
+  if (judul.length < 3) {
+    throw new Error('Judul aspirasi minimal 3 karakter.');
+  }
+  if (pesan.length < 5) {
+    throw new Error('Isi aspirasi minimal 5 karakter.');
+  }
+
+  const validKec: AspirationKecamatan[] = ['Batu', 'Junrejo', 'Bumiaji'];
+  const validCats: AspirationCategory[] = [
+    'Kurikulum & Modul',
+    'Pelatihan & Kompetensi',
+    'Pentas PAI & Lomba',
+    'Sarana & Digitalisasi',
+    'Kesejahteraan & Kebijakan',
+  ];
+
+  const id = sanitizeId(`asp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, 'asp', 0);
+  const payload: AspirationItem = {
+    id,
+    namaGuru,
+    asalSekolah,
+    kecamatan: validKec.includes(input.kecamatan) ? input.kecamatan : 'Batu',
+    kategori: validCats.includes(input.kategori) ? input.kategori : 'Kurikulum & Modul',
+    judul,
+    pesan,
+    status: 'Diterima' as AspirationStatus,
+    tanggapanAdmin: '',
+    createdAt: formatAspirationDate(new Date()),
+    sortOrder: -Date.now(),
+  };
+
+  const path = `aspirations/${id}`;
+  try {
+    await setDoc(doc(db, 'aspirations', id), payload);
+    invalidatePortalCache();
+    return payload;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
