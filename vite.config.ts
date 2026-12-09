@@ -12,7 +12,13 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: [
+          'kkg-favicon-v2.ico',
+          'kkg-apple-touch-v2.png',
+          'kkg-app-icon-192-v2.png',
+          'kkg-app-icon-512-v2.png',
+          'kkg-app-maskable-512-v2.png',
+        ],
         manifest: {
           id: '/',
           name: 'KKG PAI Kota Batu',
@@ -27,19 +33,19 @@ export default defineConfig(() => {
           lang: 'id',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/kkg-app-icon-192-v2.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/kkg-app-icon-512-v2.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/kkg-app-maskable-512-v2.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -47,6 +53,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
